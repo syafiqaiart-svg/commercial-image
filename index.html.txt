@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Commercial Image Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #000000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 1rem;
+            color: #ffffff;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+            max-width: 1200px;
+            width: 100%;
+            background-color: #1a1a1a;
+            padding: 2rem;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        @media (min-width: 1024px) {
+            .container {
+                flex-direction: row;
+            }
+        }
+
+        .controls-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            background-color: #ffeb3b;
+            padding: 1.5rem;
+            border-radius: 1rem;
+            color: #1f2937;
+        }
+
+        .image-display-area {
+            flex: 2;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #1a1a1a;
+            border-radius: 1rem;
+            overflow: hidden;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.2);
+            padding: 1rem;
+            min-height: 500px;
+        }
+        
+        #generatedImageCanvas {
+            max-width: 100%;
+            height: auto;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .input-group label {
+            font-weight: 600;
+            color: #1f2937;
+        }
+
+        .input-group input[type="text"],
+        .input-group input[type="color"],
+        .input-group textarea,
+        .input-group select {
+            border: 1px solid #4b5563;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            transition: all 0.2s;
+            background-color: #f3f4f6;
+            color: #1f2937;
+        }
+
+        .input-group input:focus,
+        .input-group textarea:focus,
+        .input-group select:focus {
+            outline: none;
+            border-color: #1f2937;
+            box-shadow: 0 0 0 3px rgba(31, 41, 55, 0.5);
+        }
+        
+        .divider {
+            border-bottom: 1px dashed #6b7280;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.75rem;
+            font-weight: 600;
+            transition: all 0.2s;
+            cursor: pointer;
+            text-align: center;
+        }
+
+        .btn-primary {
+            background-color: #1f2937;
+            color: #ffeb3b;
+            border: none;
+        }
+
+        .btn-primary:hover {
+            background-color: #000000;
+        }
+
+        .btn-secondary {
+            background-color: #6b7280;
+            color: #ffffff;
+            border: none;
+        }
+
+        .btn-secondary:hover {
+            background-color: #4b5563;
+        }
+
+        input[type="file"] {
+            padding: 0.5rem;
+            border: 1px solid #4b5563;
+            border-radius: 0.5rem;
+            color: #1f2937;
+        }
+        .image-preview {
+            width: 80px;
+            height: 80px;
+            object-fit: cover;
+            border-radius: 8px;
+            margin-top: 8px;
+            border: 1px solid #4b5563;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="controls-panel">
+        <h1 class="text-2xl font-bold text-center mb-4">Commercial Image Generator</h1>
+        <p class="text-center text-gray-700 mb-6">Upload your images, or let the AI help you create them!</p>
+        
+        <div class="input-group">
+            <label for="resolutionSelect">Select Aspect Ratio</label>
+            <select id="resolutionSelect">
+                <option value="1:1">1:1 (Square)</option>
+                <option value="3:4">3:4 (Portrait)</option>
+                <option value="4:3">4:3 (Landscape)</option>
+                <option value="9:16">9:16 (Story)</option>
+                <option value="16:9">16:9 (Widescreen)</option>
+            </select>
+        </div>
+
+        <div class="input-group">
+            <label for="qualitySelect">Select Resolution Quality</label>
+            <select id="qualitySelect">
+                <option value="1080">1080p (HD)</option>
+                <option value="2160">2160p (4K)</option>
+                <option value="4320">4320p (8K)</option>
+            </select>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="input-group">
+            <label for="imagePrompt">Description for AI (nano banana)</label>
+            <textarea id="imagePrompt" rows="3" placeholder="Describe the image you want, e.g., 'A professional photo of a cosmetic product, on a marble table with soft studio lighting.' Type '@1', '@2', etc. to upload a reference image."></textarea>
+            <div id="fileInputContainer" class="mt-2 flex flex-col gap-2"></div>
+        </div>
+        <button id="generateBtn" class="btn btn-primary w-full">Generate Image</button>
+
+        <div class="button-group mt-6">
+            <button id="downloadBtn" class="btn btn-secondary w-full" disabled>Download Image</button>
+            <button id="clearBtn" class="btn btn-secondary w-full">Clear</button>
+        </div>
+    </div>
+
+    <div class="image-display-area">
+        <canvas id="generatedImageCanvas"></canvas>
+        <p id="placeholderText" class="text-center text-gray-400 absolute">The generated image will be displayed here.</p>
+    </div>
+</div>
+
+<script>
+    // References to HTML elements
+    const imagePrompt = document.getElementById('imagePrompt');
+    const fileInputContainer = document.getElementById('fileInputContainer');
+    const generateBtn = document.getElementById('generateBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const resolutionSelect = document.getElementById('resolutionSelect');
+    const qualitySelect = document.getElementById('qualitySelect');
+    const canvas = document.getElementById('generatedImageCanvas');
+    const ctx = canvas.getContext('2d');
+    const placeholderText = document.getElementById('placeholderText');
+
+    let uploadedImages = {};
+    let generatedImage = null;
+
+    const resolutions = {
+        '1:1': { width: 1080, height: 1080 },
+        '3:4': { width: 1080, height: 1440 },
+        '4:3': { width: 1440, height: 1080 },
+        '9:16': { width: 1080, height: 1920 },
+        '16:9': { width: 1920, height: 1080 },
+    };
+
+    // Function to manage dynamic file inputs
+    function manageFileInputs() {
+        const text = imagePrompt.value;
+        const matches = text.match(/@(\d+)/g) || [];
+        const requiredTags = new Set(matches.map(tag => tag.substring(1)));
+        const existingInputs = fileInputContainer.querySelectorAll('div');
+        
+        // Remove unnecessary inputs
+        existingInputs.forEach(div => {
+            const id = div.querySelector('input[type="file"]').id.replace('imageUpload', '');
+            if (!requiredTags.has(id)) {
+                fileInputContainer.removeChild(div);
+                delete uploadedImages[id];
+            }
+        });
+
+        // Add new inputs as needed
+        requiredTags.forEach(id => {
+            if (!document.getElementById(`imageUpload${id}`)) {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'flex flex-col gap-1';
+                
+                const label = document.createElement('label');
+                label.textContent = `Upload Reference Image ${id}`;
+                
+                const fileInput = document.createElement('input');
+                fileInput.type = 'file';
+                fileInput.id = `imageUpload${id}`;
+                fileInput.accept = 'image/*';
+                fileInput.addEventListener('change', (e) => {
+                    const file = e.target.files[0];
+                    if (file) {
+                        const reader = new FileReader();
+                        reader.onload = (event) => {
+                            const img = new Image();
+                            img.onload = () => {
+                                uploadedImages[id] = img;
+                                const previewImg = wrapper.querySelector('.image-preview');
+                                if (previewImg) {
+                                    previewImg.src = img.src;
+                                    previewImg.style.display = 'block';
+                                }
+                            };
+                            img.src = event.target.result;
+                        };
+                        reader.readAsDataURL(file);
+                    }
+                });
+                
+                const previewImg = document.createElement('img');
+                previewImg.className = 'image-preview hidden';
+                
+                wrapper.appendChild(label);
+                wrapper.appendChild(fileInput);
+                wrapper.appendChild(previewImg);
+                fileInputContainer.appendChild(wrapper);
+            }
+        });
+    }
+
+    imagePrompt.addEventListener('input', manageFileInputs);
+
+    // Function to draw image on canvas with cropping
+    function drawImageOnCanvas() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#1a1a1a';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        if (generatedImage) {
+            const imgRatio = generatedImage.width / generatedImage.height;
+            const canvasRatio = canvas.width / canvas.height;
+            let drawWidth, drawHeight, offsetX, offsetY;
+
+            if (imgRatio > canvasRatio) {
+                // Image is wider than canvas, crop sides
+                drawHeight = canvas.height;
+                drawWidth = drawHeight * imgRatio;
+                offsetX = (canvas.width - drawWidth) / 2;
+                offsetY = 0;
+            } else {
+                // Image is taller than canvas, crop top/bottom
+                drawWidth = canvas.width;
+                drawHeight = drawWidth / imgRatio;
+                offsetX = 0;
+                offsetY = (canvas.height - drawHeight) / 2;
+            }
+            
+            ctx.drawImage(generatedImage, offsetX, offsetY, drawWidth, drawHeight);
+            placeholderText.style.display = 'none';
+
+        } else {
+            placeholderText.style.display = 'block';
+        }
+    }
+    
+    // Function to set canvas size
+    function setCanvasAndImageSize() {
+        const selectedRes = resolutions[resolutionSelect.value];
+        const qualityMultiplier = parseInt(qualitySelect.value) / 1080;
+        
+        canvas.width = selectedRes.width * qualityMultiplier;
+        canvas.height = selectedRes.height * qualityMultiplier;
+
+        if (generatedImage) {
+            drawImageOnCanvas();
+        }
+    }
+
+    resolutionSelect.addEventListener('change', setCanvasAndImageSize);
+    qualitySelect.addEventListener('change', setCanvasAndImageSize);
+
+    // Handle AI image generation (using Gemini Flash)
+    generateBtn.addEventListener('click', async () => {
+        let promptText = imagePrompt.value.trim();
+        const hasImages = Object.keys(uploadedImages).length > 0;
+        
+        if (!promptText && !hasImages) {
+            console.error('Please provide a description or upload a reference image to generate an image!');
+            return;
+        }
+
+        generateBtn.textContent = 'Generating...';
+        generateBtn.disabled = true;
+        downloadBtn.disabled = true;
+        placeholderText.style.display = 'none';
+
+        try {
+            const parts = [{ text: promptText }];
+            
+            const sortedImageIds = Object.keys(uploadedImages).sort();
+            for (const id of sortedImageIds) {
+                const img = uploadedImages[id];
+                const tempCanvas = document.createElement('canvas');
+                tempCanvas.width = img.width;
+                tempCanvas.height = img.height;
+                const tempCtx = tempCanvas.getContext('2d');
+                tempCtx.drawImage(img, 0, 0);
+                const dataUrl = tempCanvas.toDataURL('image/jpeg');
+                parts.push({ inlineData: { mimeType: 'image/jpeg', data: dataUrl.split(',')[1] } });
+            }
+            
+            const payload = {
+                contents: [{ parts }],
+                generationConfig: {
+                    responseModalities: ['TEXT', 'IMAGE']
+                },
+            };
+            
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent?key=${apiKey}`;
+
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(`API error: ${errorData.error.message}`);
+            }
+
+            const result = await response.json();
+            const candidate = result?.candidates?.[0];
+            let base64Data = null;
+
+            if (candidate && candidate.content && candidate.content.parts) {
+                for (const part of candidate.content.parts) {
+                    if (part.inlineData && part.inlineData.mimeType.startsWith('image/')) {
+                        base64Data = part.inlineData.data;
+                        break;
+                    }
+                }
+            }
+            
+            if (!base64Data) {
+                throw new Error('Failed to generate image. The response did not contain image data.');
+            }
+
+            const img = new Image();
+            img.onload = () => {
+                generatedImage = img;
+                setCanvasAndImageSize();
+                downloadBtn.disabled = false;
+            };
+            img.onerror = () => {
+                throw new Error('Failed to load the generated image.');
+            };
+            img.src = `data:image/png;base64,${base64Data}`;
+
+        } catch (error) {
+            placeholderText.textContent = `Error generating image: ${error.message}`;
+            placeholderText.style.display = 'block';
+            downloadBtn.disabled = true;
+        } finally {
+            generateBtn.textContent = 'Generate Image';
+            generateBtn.disabled = false;
+        }
+    });
+
+    // Event listener for the download button
+    downloadBtn.addEventListener('click', () => {
+        if (!generatedImage) {
+            console.error('No image to download.');
+            return;
+        }
+
+        const link = document.createElement('a');
+        link.download = 'commercial_image.png';
+        
+        // Create a temporary canvas to render the final image
+        const finalCanvas = document.createElement('canvas');
+        finalCanvas.width = canvas.width;
+        finalCanvas.height = canvas.height;
+        const finalCtx = finalCanvas.getContext('2d');
+        finalCtx.fillStyle = '#000000';
+        finalCtx.fillRect(0, 0, finalCanvas.width, finalCanvas.height);
+        
+        const imgRatio = generatedImage.width / generatedImage.height;
+        const canvasRatio = finalCanvas.width / finalCanvas.height;
+        let drawWidth, drawHeight, offsetX, offsetY;
+
+        if (imgRatio > canvasRatio) {
+            drawHeight = finalCanvas.height;
+            drawWidth = drawHeight * imgRatio;
+            offsetX = (finalCanvas.width - drawWidth) / 2;
+            offsetY = 0;
+        } else {
+            drawWidth = finalCanvas.width;
+            drawHeight = drawWidth / imgRatio;
+            offsetX = 0;
+            offsetY = (finalCanvas.height - drawHeight) / 2;
+        }
+        
+        finalCtx.drawImage(generatedImage, offsetX, offsetY, drawWidth, drawHeight);
+        
+        link.href = finalCanvas.toDataURL('image/png');
+        link.click();
+    });
+
+    // Event listener for the clear button
+    clearBtn.addEventListener('click', () => {
+        uploadedImages = {};
+        generatedImage = null;
+        imagePrompt.value = '';
+        fileInputContainer.innerHTML = '';
+        downloadBtn.disabled = true;
+        placeholderText.textContent = 'The generated image will be displayed here.';
+        placeholderText.style.display = 'block';
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        setCanvasAndImageSize();
+    });
+
+    // Initial draw
+    setCanvasAndImageSize();
+</script>
+
+</body>
+</html>
